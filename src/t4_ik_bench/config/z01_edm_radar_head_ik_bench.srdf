@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<!--
+  Minimal semantic description for the Z01_edm_radar_head IK stack.
+
+  Same six groups and tip links as z01_ik_bench.srdf; only the robot name differs so
+  MoveIt's RobotModel matches the URDF loaded from Z01_edm_radar_head. The model must
+  carry the HR / HL grasp-center links added to its URDF.
+-->
+<robot name="Z01_edm_radar_head">
+  <group name="left_arm">
+    <chain base_link="torso_link" tip_link="left_wrist_roll_link"/>
+  </group>
+  <group name="right_arm">
+    <chain base_link="torso_link" tip_link="right_wrist_roll_link"/>
+  </group>
+  <group name="left_leg">
+    <chain base_link="waist_yaw_link" tip_link="left_ankle_roll_link"/>
+  </group>
+  <group name="right_leg">
+    <chain base_link="waist_yaw_link" tip_link="right_ankle_roll_link"/>
+  </group>
+  <group name="left_hand">
+    <chain base_link="torso_link" tip_link="HL"/>
+  </group>
+  <group name="right_hand">
+    <chain base_link="torso_link" tip_link="HR"/>
+  </group>
+</robot>

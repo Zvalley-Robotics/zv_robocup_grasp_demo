@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<robot name="Z01_edm_radar_head">
+  <group name="left_hand">
+    <chain base_link="torso_link" tip_link="HL"/>
+  </group>
+  <group name="right_hand">
+    <chain base_link="torso_link" tip_link="HR"/>
+  </group>
+</robot>

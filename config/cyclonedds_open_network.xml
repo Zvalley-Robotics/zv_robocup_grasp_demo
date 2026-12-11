@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CycloneDDS xmlns="https://cdds.io/config"
+            xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+            xsi:schemaLocation="https://cdds.io/config https://raw.githubusercontent.com/eclipse-cyclonedds/cyclonedds/master/etc/cyclonedds.xsd">
+  <!--
+    Shared open domain for robot control + teleop/mocap.
+    All robot control, teleop/mocap and hand-skill nodes use ROS_DOMAIN_ID=100.
+
+    Interfaces are autodetermined, not named: NIC names differ per machine (enp3s0 / enP8p1s0 /
+    eth0 ...). Naming NICs that do not exist left only "lo" selected, which is not
+    multicast-capable, so the participant stayed isolated and never saw the motion-control host's
+    bridge. CycloneDDS picks the highest-quality up interface (wired beats wireless beats loopback)
+    and re-evaluates when links change, so no restart is needed after plugging a cable.
+  -->
+  <Domain Id="100">
+    <General>
+      <Interfaces>
+        <NetworkInterface autodetermine="true" multicast="true"/>
+      </Interfaces>
+      <AllowMulticast>default</AllowMulticast>
+    </General>
+    <Discovery>
+      <ParticipantIndex>auto</ParticipantIndex>
+      <MaxAutoParticipantIndex>100</MaxAutoParticipantIndex>
+    </Discovery>
+  </Domain>
+</CycloneDDS>
