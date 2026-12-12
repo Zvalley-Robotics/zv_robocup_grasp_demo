@@ -76,6 +76,12 @@ bash ./install_hand_ws.sh --with-autostart
   - `--urdf PATH` / `--ik-srdf PATH`: Override the robot URDF/SRDF used by background services (defaults to the bundled `Z01_edm_radar_head_v2` URDF and `z01_edm_radar_head.srdf`).
   - Omit `--with-autostart`: Build the ROS 2 support packages and verify dependencies without registering `systemd` services.
 
+### Missing dependencies in an existing YOLO environment
+
+After TF and IK build successfully, run `bash yolo/install_yolo_env.sh` from the repository root to repair the vision environment alone. For the default environment at `${CONDA_ROOT:-$HOME/miniforge3}/envs/yolo_obb_gpu`, the installer runs `pip check` without the user site or inherited `PYTHONPATH`. It pins installed versions during repair, fills in missing dependencies declared by the installed Torch, torchvision and Ultralytics packages, and checks `typing_extensions`. It then loads the ROS workspace to verify YOLO imports and CUDA availability.
+
+If a core package is missing, versions conflict or CUDA is unavailable, follow the reported error. Repair preserves the existing Jetson PyTorch build. With `YOLO_PYTHON` or a non-default `YOLO_CONDA_ENV`, the installer only runs the runtime check. Standalone repair does not register or restart services. If initial setup stopped at the vision check, run `bash ./install_hand_ws.sh --with-autostart --skip-apt` after repair to finish service registration.
+
 ### Managing Support Services
 
 With `--with-autostart`, three user-level units are enabled: `grasp-demo-tf`, `grasp-demo-ik`, and `grasp-demo-yolo`. **Wait 10–15 seconds after restarting** (for `grasp-demo-tf` to receive the first `/joint_states` frame and `grasp-demo-yolo` to load PyTorch and model weights) before running self-checks or grasping:

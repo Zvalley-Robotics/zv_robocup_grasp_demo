@@ -5,22 +5,52 @@ yolo_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 conda_root="${CONDA_ROOT:-$HOME/miniforge3}"
 conda_bin="$conda_root/bin/conda"
 env_prefix="$conda_root/envs/yolo_obb_gpu"
+env_python="$env_prefix/bin/python"
 env_pending="$conda_root/.grasp_demo_yolo_installing"
+export PYTHONNOUSERSITE=1
 
 fail() {
     echo "[YOLO] $*" >&2
     exit 1
 }
 
-if bash "$yolo_dir/run_yolo_obb.sh" --check-env; then
+# pip 只检查视觉环境。运行检查再由启动脚本加载 ROS 工作空间。
+yolo_pip() {
+    PYTHONPATH= "$env_python" -m pip "$@"
+}
+
+if [[ -n "${YOLO_PYTHON:-}" || "${YOLO_CONDA_ENV:-yolo_obb_gpu}" != yolo_obb_gpu ]]; then
+    bash "$yolo_dir/run_yolo_obb.sh" --check-env || fail '指定的视觉环境检查失败，请修复该环境后重试。'
+    echo '[YOLO] 复用指定的视觉环境。'
+    exit 0
+fi
+
+tmp_dir="$(mktemp -d)"
+trap 'rm -rf -- "$tmp_dir"' EXIT
+
+if [[ ( -e "$env_prefix" || -L "$env_prefix" ) && ! -f "$env_pending" ]]; then
+    [[ -x "$env_python" ]] || fail "找不到 ${env_python}，请检查已有环境或设置 YOLO_PYTHON。"
+    if ! yolo_pip check || ! PYTHONPATH= "$env_python" -c 'import typing_extensions'; then
+        # 只补缺包，避免解析依赖时替换 Jetson 专用 wheel 或升级已有的 NumPy。
+        yolo_pip list --format=freeze > "$tmp_dir/constraints.txt"
+        for package in torch torchvision ultralytics; do
+            grep -qi "^$package==" "$tmp_dir/constraints.txt" || \
+                fail "已有环境缺少 ${package}，请核对 Jetson 视觉环境，未自动重装。"
+        done
+        echo '[YOLO] 保留已安装的版本，补齐视觉依赖。'
+        yolo_pip install --no-user --constraint "$tmp_dir/constraints.txt" \
+            torch torchvision ultralytics typing-extensions || fail '无法在保留现有版本的情况下补齐依赖，请检查上方 pip 报错。'
+        yolo_pip check
+    fi
+    bash "$yolo_dir/run_yolo_obb.sh" --check-env
     echo '[YOLO] 复用现有视觉环境。'
     exit 0
 fi
-if [[ -n "${YOLO_PYTHON:-}" || "${YOLO_CONDA_ENV:-yolo_obb_gpu}" != yolo_obb_gpu ]]; then
-    fail '指定的视觉环境检查失败，请修复该环境后重试。'
-fi
-if [[ ( -e "$env_prefix" || -L "$env_prefix" ) && ! -f "$env_pending" ]]; then
-    fail "已有 $env_prefix 环境检查失败，请修复该环境或用 YOLO_PYTHON 指定可用解释器。"
+
+# Conda 也可能将同名环境放在自定义的 envs_dirs 下。
+if [[ ! -f "$env_pending" ]] && bash "$yolo_dir/run_yolo_obb.sh" --check-env; then
+    echo '[YOLO] 复用现有视觉环境。'
+    exit 0
 fi
 
 source /etc/os-release
@@ -31,9 +61,6 @@ if ! grep -qs '^# R36' /etc/nv_tegra_release; then
     l4t_version="$(dpkg-query -W -f='${Version}' nvidia-l4t-core 2>/dev/null || true)"
     [[ "$l4t_version" == 36.* ]] || fail '未检测到 JetPack 6。请使用已安装 CUDA 12.6 的机器人系统。'
 fi
-
-tmp_dir="$(mktemp -d)"
-trap 'rm -rf -- "$tmp_dir"' EXIT
 
 download_verified() {
     local url="$1" path="$2" checksum="$3"
@@ -70,12 +97,11 @@ action=create
 "$package_manager" "$action" -y --prefix "$env_prefix" --override-channels -c conda-forge \
     "python=$python_version" 'numpy=1.26.4' 'opencv=4.13.0' 'mako=1.4.1' pip
 
-env_python="$env_prefix/bin/python"
-PYTHONPATH= "$env_python" -m pip install --index-url https://pypi.jetson-ai-lab.io/jp6/cu126/+simple/ \
+yolo_pip install --no-user --index-url https://pypi.jetson-ai-lab.io/jp6/cu126/+simple/ \
     'torch==2.11.0' 'torchvision==0.26.0'
 printf '%s\n' 'numpy==1.26.4' 'torch==2.11.0' 'torchvision==0.26.0' > "$tmp_dir/constraints.txt"
-PYTHONPATH= "$env_python" -m pip install --constraint "$tmp_dir/constraints.txt" 'ultralytics==8.4.137'
-PYTHONPATH= "$env_python" -m pip check
+yolo_pip install --no-user --constraint "$tmp_dir/constraints.txt" 'ultralytics==8.4.137' typing-extensions
+yolo_pip check
 
 cudss_rel_dir=usr/lib/aarch64-linux-gnu/libcudss/12
 if [[ ! -e "$env_prefix/$cudss_rel_dir/libcudss.so.0" ]]; then

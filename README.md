@@ -76,6 +76,12 @@ bash ./install_hand_ws.sh --with-autostart
   - `--urdf PATH` / `--ik-srdf PATH`：显式指定机器人模型文件（默认共用仓库内置 `Z01_edm_radar_head_v2` URDF 与 `z01_edm_radar_head.srdf`）。
   - 省略 `--with-autostart`：仅完成 ROS 2 支撑包构建与依赖检查，不注册开机自启动服务。
 
+### 已有 YOLO 环境缺少依赖
+
+TF / IK 已构建成功时，可在仓库根目录运行 `bash yolo/install_yolo_env.sh` 单独修复视觉环境。默认环境为 `${CONDA_ROOT:-$HOME/miniforge3}/envs/yolo_obb_gpu`。脚本会排除用户目录和外部 `PYTHONPATH` 后执行 `pip check`，锁定已安装版本，按当前 Torch、torchvision 和 Ultralytics 的依赖声明补包，并检查 `typing_extensions`。随后加载 ROS 工作空间，验证 YOLO 导入与 CUDA 可用性。
+
+如果默认环境缺少核心包、已有版本冲突或 CUDA 检查失败，按报错排查，脚本不会自动替换已有的 Jetson 版 PyTorch。指定 `YOLO_PYTHON` 或非默认 `YOLO_CONDA_ENV` 时只做运行检查。单独修复不会注册或重启服务，首次安装在视觉检查处中断时，修复后可运行 `bash ./install_hand_ws.sh --with-autostart --skip-apt` 完成服务注册。
+
 ### 支撑服务管理
 
 安装 `--with-autostart` 后会注册并启动 `grasp-demo-tf`、`grasp-demo-ik`、`grasp-demo-yolo` 三个用户级服务。**重启服务后请等待 10–15 秒**（待 `grasp-demo-tf` 收到首帧 `/joint_states`、`grasp-demo-yolo` 完成 PyTorch 与权重加载）再执行自检或抓取：

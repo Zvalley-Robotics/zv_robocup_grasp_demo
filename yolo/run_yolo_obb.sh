@@ -34,7 +34,7 @@ import numpy
 import rclpy
 import torch
 import torchvision
-import ultralytics
+from ultralytics import YOLO
 from builtin_interfaces.msg import Time
 from geometry_msgs.msg import TransformStamped
 from sensor_msgs.msg import CameraInfo, CompressedImage
